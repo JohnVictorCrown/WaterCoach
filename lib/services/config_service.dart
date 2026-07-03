@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import '../database/database_helper.dart';
 
 class ConfigService {
@@ -10,14 +11,26 @@ class ConfigService {
     try {
       final data = await _db.exportAll();
       final json = const JsonEncoder.withIndent('  ').convert(data);
-      final path = await FilePicker.platform.saveFile(
-        dialogTitle: 'Export Configuration',
-        fileName: 'water_tasks_config.json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-      if (path == null) return false;
-      await File(path).writeAsString(json);
+
+      final tempFile = File('${Directory.systemTemp.path}/water_tasks_config.json');
+      await tempFile.writeAsString(json);
+
+      if (Platform.isWindows || Platform.isMacOS) {
+        final path = await FilePicker.platform.saveFile(
+          dialogTitle: 'Export Configuration',
+          fileName: 'water_tasks_config.json',
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        );
+        if (path == null) return false;
+        await tempFile.copy(path);
+        await tempFile.delete();
+      } else {
+        await Share.shareXFiles(
+          [XFile(tempFile.path)],
+          subject: 'Water Tasks Configuration',
+        );
+      }
       return true;
     } catch (_) {
       return false;
